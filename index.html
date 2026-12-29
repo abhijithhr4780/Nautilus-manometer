@@ -433,6 +433,7 @@
       <div class="power-module">
         <span id="rigStatus" class="status-pill">Offline</span>
         <button id="btnPower" class="btn-activate" type="button">Activate Rig</button>
+        <button id="btnVent" class="btn-activate" type="button" disabled>Open Abyssal Vent</button>
       </div>
     </header>
 
@@ -543,6 +544,7 @@
   <script>
     const state = {
       online: false,
+      ventActive: false,
       calibrated: false,
       chamberValve: 32,
       ballastValve: 68,
@@ -550,11 +552,14 @@
       ballastLevel: 68,
       pressure: 0,
       stability: 0,
-      driftPhase: 0
+      driftPhase: 0,
+      pulseTimer: 0,
+      pulseForce: 0
     };
 
     const el = {
       btnPower: document.getElementById("btnPower"),
+      btnVent: document.getElementById("btnVent"),
       rigStatus: document.getElementById("rigStatus"),
       chamberLeft: document.getElementById("chamberLeft"),
       chamberRight: document.getElementById("chamberRight"),
@@ -578,6 +583,7 @@
     };
 
     function setControlsEnabled(enabled) {
+      el.btnVent.disabled = !enabled;
       el.chamberSlider.disabled = !enabled;
       el.ballastSlider.disabled = !enabled;
       el.chamberDec.disabled = !enabled;
@@ -585,6 +591,24 @@
       el.ballastDec.disabled = !enabled;
       el.ballastInc.disabled = !enabled;
     }
+
+    el.btnVent.addEventListener("click", () => {
+      if (!state.online) return;
+      state.ventActive = !state.ventActive;
+      state.pulseTimer = 0;
+      state.pulseForce = 0;
+      if (state.ventActive) {
+        el.btnVent.textContent = "Close Abyssal Vent";
+        el.btnVent.classList.add("active");
+        el.statusMessage.innerHTML =
+          "<strong>First Vent Active:</strong> Abyssal vents releasing unstable pressure pulses — adjust ballast values to prevent column imbalance.";
+      } else {
+        el.btnVent.textContent = "Open Abyssal Vent";
+        el.btnVent.classList.remove("active");
+        el.statusMessage.innerHTML =
+          "<strong>Vent Closed:</strong> Pressure pulses subsided. Maintain U-tube alignment and central gauge stability.";
+      }
+    });
 
     el.btnPower.addEventListener("click", () => {
       state.online = !state.online;
@@ -600,6 +624,10 @@
         el.statusMessage.innerHTML =
           "<strong>Rig Online:</strong> Align both U-tube columns to 50% and hold central pressure between 2.40 and 2.60 BAR.";
       } else {
+        state.ventActive = false;
+        state.pulseForce = 0;
+        el.btnVent.textContent = "Open Abyssal Vent";
+        el.btnVent.classList.remove("active");
         el.btnPower.textContent = "Activate Rig";
         el.btnPower.classList.remove("active");
         el.rigStatus.textContent = "Offline";
@@ -632,9 +660,20 @@
         state.driftPhase += 0.035;
         const seaDrift = Math.sin(state.driftPhase) * 2.2;
 
-        // Smoothly move U-tube fluid levels toward valve settings + subtle sea drift
-        const targetChamber = Math.max(5, Math.min(95, state.chamberValve + seaDrift));
-        const targetBallast = Math.max(5, Math.min(95, state.ballastValve - seaDrift * 0.8));
+        // First vent activation: unstable abyssal pressure pulses
+        if (state.ventActive) {
+          state.pulseTimer += 1;
+          if (state.pulseTimer % 95 === 0) {
+            state.pulseForce = (Math.random() > 0.5 ? 1 : -1) * (10 + Math.random() * 10);
+          }
+          state.pulseForce *= 0.96;
+        } else {
+          state.pulseForce = 0;
+        }
+
+        // Smoothly move U-tube fluid levels toward valve settings + sea drift + vent pulses
+        const targetChamber = Math.max(5, Math.min(95, state.chamberValve + seaDrift + state.pulseForce * 0.45));
+        const targetBallast = Math.max(5, Math.min(95, state.ballastValve - seaDrift * 0.8 + state.pulseForce));
 
         state.chamberLevel += (targetChamber - state.chamberLevel) * 0.14;
         state.ballastLevel += (targetBallast - state.ballastLevel) * 0.14;
