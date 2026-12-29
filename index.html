@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NAUTILUS — Chamber-Ballast Manometer Rig</title>
+  <style>
+    :root {
+      --bg-deep: #070c10;
+      --panel-bg: #101820;
+      --panel-edge: #243342;
+      --brass: #d4a359;
+      --brass-dim: #7c5c2d;
+      --cyan: #4deeea;
+      --green: #38e584;
+      --amber: #ffb84d;
+      --red: #ff4d5a;
+      --text-main: #dbe6ef;
+      --text-muted: #7c91a3;
+      --fluid-chamber: linear-gradient(180deg, #5ef2ff 0%, #1ba8c4 100%);
+      --fluid-ballast: linear-gradient(180deg, #ffcf70 0%, #c97b18 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 20%, #13222e 0%, var(--bg-deep) 75%);
+      color: var(--text-main);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .rig-console {
+      width: 100%;
+      max-width: 1040px;
+      background: linear-gradient(180deg, #15202b 0%, #0d141b 100%);
+      border: 2px solid var(--panel-edge);
+      border-radius: 16px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.75),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      padding: 24px 28px;
+      position: relative;
+    }
+
+    .header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 22px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0.14em;
+      color: var(--brass);
+      text-transform: uppercase;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .power-module {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--panel-edge);
+      padding: 10px 16px;
+      border-radius: 10px;
+    }
+
+    .status-pill {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 77, 90, 0.15);
+      color: var(--red);
+      border: 1px solid rgba(255, 77, 90, 0.4);
+      text-transform: uppercase;
+    }
+
+    .status-pill.online {
+      background: rgba(56, 229, 132, 0.14);
+      color: var(--green);
+      border-color: rgba(56, 229, 132, 0.45);
+    }
+
+    .status-pill.calibrated {
+      background: rgba(77, 238, 234, 0.16);
+      color: var(--cyan);
+      border-color: rgba(77, 238, 234, 0.55);
+    }
+
+    .btn-activate {
+      appearance: none;
+      border: 1px solid var(--brass);
+      background: linear-gradient(180deg, #3a2d18 0%, #231a0d 100%);
+      color: var(--brass);
+      font-weight: 700;
+      font-size: 0.82rem;
+      letter-spacing: 0.1em;
+      padding: 9px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: all 0.15s ease;
+    }
+
+    .btn-activate:hover {
+      background: linear-gradient(180deg, #4f3d21 0%, #2f2312 100%);
+      box-shadow: 0 0 14px rgba(212, 163, 89, 0.25);
+    }
+
+    .btn-activate.active {
+      background: linear-gradient(180deg, #1b4d38 0%, #102e21 100%);
+      border-color: var(--green);
+      color: var(--green);
+      box-shadow: 0 0 14px rgba(56, 229, 132, 0.25);
+    }
+
+    .rig-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr 1fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 860px) {
+      .rig-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .module-card {
+      background: rgba(8, 13, 18, 0.72);
+      border: 1px solid var(--panel-edge);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .module-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--brass);
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    /* U-Tube Manometer */
+    .manometer-wrap {
+      position: relative;
+      width: 150px;
+      height: 240px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      margin: 6px 0 14px;
+    }
+
+    .target-band {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      top: 46%;
+      height: 22px;
+      transform: translateY(-50%);
+      border-top: 1px dashed rgba(56, 229, 132, 0.7);
+      border-bottom: 1px dashed rgba(56, 229, 132, 0.7);
+      background: rgba(56, 229, 132, 0.08);
+      pointer-events: none;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .target-band span {
+      font-size: 0.62rem;
+      letter-spacing: 0.08em;
+      color: var(--green);
+      background: rgba(8, 13, 18, 0.85);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    .u-tube {
+      width: 112px;
+      height: 224px;
+      display: flex;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .u-limb {
+      width: 34px;
+      height: 196px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 2px solid #35495c;
+      border-bottom: none;
+      border-radius: 16px 16px 0 0;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.7);
+    }
+
+    .u-bridge {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 36px;
+      border: 2px solid #35495c;
+      border-top: none;
+      border-radius: 0 0 36px 36px;
+      background: rgba(255, 255, 255, 0.03);
+      overflow: hidden;
+    }
+
+    .u-bridge-fill {
+      width: 100%;
+      height: 100%;
+      opacity: 0.9;
+    }
+
+    .fluid {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 50%;
+      transition: height 0.08s linear;
+      box-shadow: 0 0 12px rgba(77, 238, 234, 0.35);
+    }
+
+    .fluid.chamber {
+      background: var(--fluid-chamber);
+    }
+
+    .fluid.ballast {
+      background: var(--fluid-ballast);
+      box-shadow: 0 0 12px rgba(255, 184, 77, 0.35);
+    }
+
+    .u-bridge-fill.chamber {
+      background: #1ba8c4;
+    }
+
+    .u-bridge-fill.ballast {
+      background: #c97b18;
+    }
+
+    .readout-row {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .readout-row strong {
+      color: var(--text-main);
+    }
+
+    .valve-controls {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .valve-controls input[type="range"] {
+      width: 100%;
+      accent-color: var(--brass);
+      cursor: pointer;
+    }
+
+    .valve-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-step {
+      flex: 1;
+      background: #182430;
+      border: 1px solid #2f4357;
+      color: var(--text-main);
+      padding: 6px 0;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-step:hover:not(:disabled) {
+      background: #223242;
+      border-color: var(--brass);
+    }
+
+    .btn-step:disabled,
+    input[type="range"]:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Central Pressure Gauge */
+    .gauge-container {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      margin: 6px 0 12px;
+    }
+
+    .gauge-svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .gauge-digital {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .gauge-value {
+      font-size: 1.75rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      color: var(--cyan);
+    }
+
+    .gauge-unit {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .stability-box {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--panel-edge);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .stability-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      margin-bottom: 6px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #0b1117;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #263645;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--amber) 0%, var(--green) 65%, var(--cyan) 100%);
+      transition: width 0.1s linear;
+    }
+
+    .footer-log {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .hint-text strong {
+      color: var(--text-main);
+    }
+  </style>
+</head>
+<body>
+  <main class="rig-console">
+    <header class="header-bar">
+      <div class="brand">
+        <h1>Nautilus // Manometer Rig</h1>
+        <p>Initial Pressure Calibration — Align both U-tube columns &amp; stabilize central gauge</p>
+      </div>
+      <div class="power-module">
+        <span id="rigStatus" class="status-pill">Offline</span>
+        <button id="btnPower" class="btn-activate" type="button">Activate Rig</button>
+      </div>
+    </header>
+
+    <section class="rig-grid">
+      <!-- Left: Chamber U-Tube -->
+      <div class="module-card">
+        <div class="module-title">Chamber U-Tube</div>
+        <div class="manometer-wrap">
+          <div class="target-band"><span>ALIGN</span></div>
+          <div class="u-tube">
+            <div class="u-limb">
+              <div id="chamberLeft" class="fluid chamber" style="height: 30%;"></div>
+            </div>
+            <div class="u-limb">
+              <div id="chamberRight" class="fluid chamber" style="height: 70%;"></div>
+            </div>
+            <div class="u-bridge">
+              <div class="u-bridge-fill chamber"></div>
+            </div>
+          </div>
+        </div>
+        <div class="readout-row">
+          <span>Differential: <strong id="chamberDiff">40.0 mm</strong></span>
+          <span>Valve: <strong id="chamberValveVal">50%</strong></span>
+        </div>
+        <div class="valve-controls">
+          <input id="chamberSlider" type="range" min="0" max="100" value="50" disabled />
+          <div class="valve-buttons">
+            <button id="chamberDec" class="btn-step" type="button" disabled>- Bleed</button>
+            <button id="chamberInc" class="btn-step" type="button" disabled>+ Intake</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Central Pressure Gauge -->
+      <div class="module-card">
+        <div class="module-title">Central Pressure Gauge</div>
+        <div class="gauge-container">
+          <svg class="gauge-svg" viewBox="0 0 220 220">
+            <circle cx="110" cy="110" r="98" fill="#091017" stroke="#2c3e50" stroke-width="6" />
+            <circle cx="110" cy="110" r="88" fill="none" stroke="#1b2836" stroke-width="2" />
+            <!-- Safe Zone Arc (approx 90 to 130 deg) -->
+            <path d="M 48 160 A 78 78 0 1 1 172 160" fill="none" stroke="#243444" stroke-width="10" stroke-linecap="round" />
+            <path d="M 80 42 A 78 78 0 0 1 140 42" fill="none" stroke="#38e584" stroke-width="10" stroke-linecap="round" opacity="0.8" />
+            <!-- Needle -->
+            <g id="gaugeNeedle" transform="rotate(-120 110 110)">
+              <line x1="110" y1="118" x2="110" y2="38" stroke="#ff4d5a" stroke-width="3.5" stroke-linecap="round" />
+              <circle cx="110" cy="110" r="8" fill="#d4a359" />
+            </g>
+          </svg>
+        </div>
+        <div class="gauge-digital">
+          <div id="pressureReadout" class="gauge-value">0.00</div>
+          <div class="gauge-unit">BAR // TARGET 2.40 – 2.60 BAR</div>
+        </div>
+        <div class="stability-box">
+          <div class="stability-header">
+            <span>Calibration Lock</span>
+            <span id="stabilityPct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="stabilityBar" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Ballast U-Tube -->
+      <div class="module-card">
+        <div class="module-title">Ballast U-Tube</div>
+        <div class="manometer-wrap">
+          <div class="target-band"><span>ALIGN</span></div>
+          <div class="u-tube">
+            <div class="u-limb">
+              <div id="ballastLeft" class="fluid ballast" style="height: 68%;"></div>
+            </div>
+            <div class="u-limb">
+              <div id="ballastRight" class="fluid ballast" style="height: 32%;"></div>
+            </div>
+            <div class="u-bridge">
+              <div class="u-bridge-fill ballast"></div>
+            </div>
+          </div>
+        </div>
+        <div class="readout-row">
+          <span>Differential: <strong id="ballastDiff">36.0 mm</strong></span>
+          <span>Valve: <strong id="ballastValveVal">50%</strong></span>
+        </div>
+        <div class="valve-controls">
+          <input id="ballastSlider" type="range" min="0" max="100" value="50" disabled />
+          <div class="valve-buttons">
+            <button id="ballastDec" class="btn-step" type="button" disabled>- Bleed</button>
+            <button id="ballastInc" class="btn-step" type="button" disabled>+ Intake</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer-log">
+      <div id="statusMessage" class="hint-text">
+        <strong>Step 1:</strong> Activate the Chamber-Ballast Manometer Rig to energize valves and gauges.
+      </div>
+      <div class="hint-text">
+        Target: <strong>Both U-tubes aligned (&lt; 6 mm diff)</strong> &amp; <strong>2.40–2.60 BAR</strong>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    const state = {
+      online: false,
+      calibrated: false,
+      chamberValve: 32,
+      ballastValve: 68,
+      chamberLevel: 32,
+      ballastLevel: 68,
+      pressure: 0,
+      stability: 0,
+      driftPhase: 0
+    };
+
+    const el = {
+      btnPower: document.getElementById("btnPower"),
+      rigStatus: document.getElementById("rigStatus"),
+      chamberLeft: document.getElementById("chamberLeft"),
+      chamberRight: document.getElementById("chamberRight"),
+      ballastLeft: document.getElementById("ballastLeft"),
+      ballastRight: document.getElementById("ballastRight"),
+      chamberDiff: document.getElementById("chamberDiff"),
+      ballastDiff: document.getElementById("ballastDiff"),
+      chamberValveVal: document.getElementById("chamberValveVal"),
+      ballastValveVal: document.getElementById("ballastValveVal"),
+      chamberSlider: document.getElementById("chamberSlider"),
+      ballastSlider: document.getElementById("ballastSlider"),
+      chamberDec: document.getElementById("chamberDec"),
+      chamberInc: document.getElementById("chamberInc"),
+      ballastDec: document.getElementById("ballastDec"),
+      ballastInc: document.getElementById("ballastInc"),
+      gaugeNeedle: document.getElementById("gaugeNeedle"),
+      pressureReadout: document.getElementById("pressureReadout"),
+      stabilityPct: document.getElementById("stabilityPct"),
+      stabilityBar: document.getElementById("stabilityBar"),
+      statusMessage: document.getElementById("statusMessage")
+    };
+
+    function setControlsEnabled(enabled) {
+      el.chamberSlider.disabled = !enabled;
+      el.ballastSlider.disabled = !enabled;
+      el.chamberDec.disabled = !enabled;
+      el.chamberInc.disabled = !enabled;
+      el.ballastDec.disabled = !enabled;
+      el.ballastInc.disabled = !enabled;
+    }
+
+    el.btnPower.addEventListener("click", () => {
+      state.online = !state.online;
+      state.calibrated = false;
+      state.stability = 0;
+
+      if (state.online) {
+        el.btnPower.textContent = "Deactivate Rig";
+        el.btnPower.classList.add("active");
+        el.rigStatus.textContent = "Online";
+        el.rigStatus.className = "status-pill online";
+        setControlsEnabled(true);
+        el.statusMessage.innerHTML =
+          "<strong>Rig Online:</strong> Align both U-tube columns to 50% and hold central pressure between 2.40 and 2.60 BAR.";
+      } else {
+        el.btnPower.textContent = "Activate Rig";
+        el.btnPower.classList.remove("active");
+        el.rigStatus.textContent = "Offline";
+        el.rigStatus.className = "status-pill";
+        setControlsEnabled(false);
+        el.statusMessage.innerHTML =
+          "<strong>Step 1:</strong> Activate the Chamber-Ballast Manometer Rig to energize valves and gauges.";
+      }
+    });
+
+    function bindValve(slider, decBtn, incBtn, key) {
+      slider.addEventListener("input", () => {
+        state[key] = Number(slider.value);
+      });
+      decBtn.addEventListener("click", () => {
+        state[key] = Math.max(0, state[key] - 2);
+        slider.value = state[key];
+      });
+      incBtn.addEventListener("click", () => {
+        state[key] = Math.min(100, state[key] + 2);
+        slider.value = state[key];
+      });
+    }
+
+    bindValve(el.chamberSlider, el.chamberDec, el.chamberInc, "chamberValve");
+    bindValve(el.ballastSlider, el.ballastDec, el.ballastInc, "ballastValve");
+
+    function updateSimulation() {
+      if (state.online) {
+        state.driftPhase += 0.035;
+        const seaDrift = Math.sin(state.driftPhase) * 2.2;
+
+        // Smoothly move U-tube fluid levels toward valve settings + subtle sea drift
+        const targetChamber = Math.max(5, Math.min(95, state.chamberValve + seaDrift));
+        const targetBallast = Math.max(5, Math.min(95, state.ballastValve - seaDrift * 0.8));
+
+        state.chamberLevel += (targetChamber - state.chamberLevel) * 0.14;
+        state.ballastLevel += (targetBallast - state.ballastLevel) * 0.14;
+
+        // Central pressure responds to combined chamber & ballast balance
+        const avgLevel = (state.chamberLevel + state.ballastLevel) / 2;
+        const imbalance = Math.abs(state.chamberLevel - state.ballastLevel);
+        const targetPressure = 1.2 + (avgLevel / 100) * 2.6 - imbalance * 0.012;
+        state.pressure += (targetPressure - state.pressure) * 0.12;
+
+        const chamberDiffMm = Math.abs(state.chamberLevel - 50) * 2;
+        const ballastDiffMm = Math.abs(state.ballastLevel - 50) * 2;
+
+        const columnsAligned = chamberDiffMm < 6 && ballastDiffMm < 6;
+        const pressureStable = state.pressure >= 2.4 && state.pressure <= 2.6;
+
+        if (columnsAligned && pressureStable) {
+          state.stability = Math.min(100, state.stability + 0.9);
+          if (state.stability >= 100 && !state.calibrated) {
+            state.calibrated = true;
+            el.rigStatus.textContent = "Calibrated";
+            el.rigStatus.className = "status-pill calibrated";
+            el.statusMessage.innerHTML =
+              "<strong>Calibration Locked:</strong> Initial pressure calibration complete. Rig nominal.";
+          }
+        } else {
+          state.stability = Math.max(0, state.stability - 0.6);
+          if (state.calibrated && state.stability < 85) {
+            state.calibrated = false;
+            el.rigStatus.textContent = "Online";
+            el.rigStatus.className = "status-pill online";
+            el.statusMessage.innerHTML =
+              "<strong>Drift Detected:</strong> Re-align U-tube columns and stabilize central pressure.";
+          }
+        }
+
+        // Update U-tubes (left & right limbs mirror around 50%)
+        el.chamberLeft.style.height = `${state.chamberLevel}%`;
+        el.chamberRight.style.height = `${100 - state.chamberLevel}%`;
+        el.ballastLeft.style.height = `${state.ballastLevel}%`;
+        el.ballastRight.style.height = `${100 - state.ballastLevel}%`;
+
+        el.chamberDiff.textContent = `${chamberDiffMm.toFixed(1)} mm`;
+        el.ballastDiff.textContent = `${ballastDiffMm.toFixed(1)} mm`;
+      } else {
+        state.pressure += (0 - state.pressure) * 0.15;
+        el.chamberDiff.textContent = "-- mm";
+        el.ballastDiff.textContent = "-- mm";
+      }
+
+      el.chamberValveVal.textContent = `${state.chamberValve}%`;
+      el.ballastValveVal.textContent = `${state.ballastValve}%`;
+
+      // Gauge needle maps 0..5 BAR to -120..+120 deg
+      const clampedP = Math.max(0, Math.min(5, state.pressure));
+      const angle = -120 + (clampedP / 5) * 240;
+      el.gaugeNeedle.setAttribute("transform", `rotate(${angle.toFixed(1)} 110 110)`);
+      el.pressureReadout.textContent = state.pressure.toFixed(2);
+
+      el.stabilityPct.textContent = `${Math.round(state.stability)}%`;
+      el.stabilityBar.style.width = `${state.stability}%`;
+
+      requestAnimationFrame(updateSimulation);
+    }
+
+    el.chamberSlider.value = state.chamberValve;
+    el.ballastSlider.value = state.ballastValve;
+    requestAnimationFrame(updateSimulation);
+  </script>
+</body>
+</html>
