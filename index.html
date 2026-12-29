@@ -258,6 +258,21 @@
     .badge.ok { color: var(--green); }
     .badge.warn { color: var(--amber); }
     .badge.bad { color: var(--red); }
+
+    .phase-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--amber);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+      font-weight: 600;
+      cursor: pointer;
+      display: none;
+    }
+
+    .phase-btn.visible {
+      display: inline-block;
+    }
   </style>
 </head>
 <body>
@@ -316,6 +331,7 @@
         <div id="progressFill" class="progress-fill"></div>
       </div>
       <span id="pctText" class="readout" style="margin:0;font-size:0.9rem;">0%</span>
+      <button id="ventBtn" class="phase-btn">ACTIVATE FIRST VENT</button>
     </div>
   </main>
 
@@ -323,15 +339,18 @@
     const state = {
       active: false,
       calibrated: false,
+      phase: 1,
       left: 28,
       right: 74,
       pressure: 50,
       holdMs: 0,
+      nextPulseAt: 0,
       lastTick: performance.now(),
     };
 
     const el = {
       powerBtn: document.getElementById("powerBtn"),
+      ventBtn: document.getElementById("ventBtn"),
       leftFluid: document.getElementById("leftFluid"),
       rightFluid: document.getElementById("rightFluid"),
       leftUp: document.getElementById("leftUp"),
@@ -362,7 +381,9 @@
     el.powerBtn.addEventListener("click", () => {
       state.active = !state.active;
       state.calibrated = false;
+      state.phase = 1;
       state.holdMs = 0;
+      el.ventBtn.classList.remove("visible");
       el.powerBtn.classList.toggle("active", state.active);
       el.powerBtn.textContent = state.active ? "DEACTIVATE RIG" : "ACTIVATE RIG";
       setControlsEnabled(state.active);
@@ -372,6 +393,17 @@
         el.statusText.textContent = "Awaiting rig activation...";
         el.statusText.className = "badge";
       }
+    });
+
+    el.ventBtn.addEventListener("click", () => {
+      state.phase = 2;
+      state.calibrated = false;
+      state.holdMs = 0;
+      state.nextPulseAt = performance.now() + 1800;
+      el.ventBtn.classList.remove("visible");
+      setControlsEnabled(true);
+      el.statusText.textContent = "ABYSSAL VENT ACTIVE: Counter pressure pulses!";
+      el.statusText.className = "badge warn";
     });
 
     el.leftUp.addEventListener("click", () => adjust("left", 5));
@@ -387,27 +419,47 @@
         const drift = Math.sin(now * 0.0017) * 0.035;
         state.left = Math.max(5, Math.min(95, state.left + drift * dt * 0.08));
         state.right = Math.max(5, Math.min(95, state.right - drift * dt * 0.08));
+
+        if (state.phase === 2 && now >= state.nextPulseAt) {
+          const pulseSide = Math.random() < 0.5 ? "left" : "right";
+          const pulseDir = Math.random() < 0.5 ? 1 : -1;
+          const pulseMag = 10 + Math.random() * 8;
+          state[pulseSide] = Math.max(5, Math.min(95, state[pulseSide] + pulseDir * pulseMag));
+          state.pressure = Math.max(0, Math.min(100, state.pressure + pulseDir * 12));
+          state.nextPulseAt = now + 2200 + Math.random() * 1400;
+          el.statusText.textContent = `VENT PULSE (${pulseSide.toUpperCase()}): Adjust ballast!`;
+          el.statusText.className = "badge bad";
+        }
+
         const avg = (state.left + state.right) / 2;
         state.pressure += (avg - state.pressure) * 0.03;
 
         const leftOk = Math.abs(state.left - 50) <= 6;
         const rightOk = Math.abs(state.right - 50) <= 6;
         const pressureOk = state.pressure >= 38 && state.pressure <= 62;
+        const targetHoldMs = state.phase === 2 ? 5000 : 3000;
 
         if (leftOk && rightOk && pressureOk) {
-          state.holdMs = Math.min(3000, state.holdMs + dt);
-          el.statusText.textContent = "Holding stable calibration...";
+          state.holdMs = Math.min(targetHoldMs, state.holdMs + dt);
+          el.statusText.textContent = state.phase === 2 ? "Stabilizing against abyssal vent..." : "Holding stable calibration...";
           el.statusText.className = "badge ok";
         } else {
           state.holdMs = Math.max(0, state.holdMs - dt * 1.4);
-          el.statusText.textContent = "Align both U-tubes to green band";
-          el.statusText.className = "badge warn";
+          if (state.phase === 1) {
+            el.statusText.textContent = "Align both U-tubes to green band";
+            el.statusText.className = "badge warn";
+          }
         }
 
-        if (state.holdMs >= 3000) {
+        if (state.holdMs >= targetHoldMs) {
           state.calibrated = true;
           setControlsEnabled(false);
-          el.statusText.textContent = "PRESSURE CALIBRATION COMPLETE";
+          if (state.phase === 1) {
+            el.statusText.textContent = "INITIAL CALIBRATION COMPLETE";
+            el.ventBtn.classList.add("visible");
+          } else {
+            el.statusText.textContent = "FIRST VENT STABILIZED";
+          }
           el.statusText.className = "badge ok";
         }
 
@@ -421,7 +473,8 @@
       el.needle.style.transform = `translate(-50%, -100%) rotate(${angle}deg)`;
       el.pressureReadout.textContent = state.active ? `${(state.pressure * 0.32).toFixed(1)} PSI` : "0.0 PSI";
 
-      const pct = Math.round((state.holdMs / 3000) * 100);
+      const targetHoldMs = state.phase === 2 ? 5000 : 3000;
+      const pct = Math.round((state.holdMs / targetHoldMs) * 100);
       el.progressFill.style.width = `${pct}%`;
       el.pctText.textContent = `${pct}%`;
 
